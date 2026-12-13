@@ -78,13 +78,17 @@ class TownMap{
   this.resize();this.bind();}
  resize(){const r=this.cv.parentElement.getBoundingClientRect();
   this.cv.width=r.width*devicePixelRatio;this.cv.height=r.height*devicePixelRatio;
-  this.W=r.width;this.H=r.height;}
- iso(x,y){return[(x-y)*TILE*.86,(x+y)*TILE*.43];}
- bind(){this.cv.addEventListener('pointerdown',e=>{
+  this.W=r.width;this.H=r.height;
+  this.tile=r.width>=1100?58:r.width>=700?52:46;}
+ iso(x,y){const t=this.tile||TILE;return[(x-y)*t*.86,(x+y)*t*.43];}
+ bind(){this.onResize=()=>this.resize();
+  window.addEventListener('resize',this.onResize);
+  window.addEventListener('orientationchange',this.onResize);
+  this.cv.addEventListener('pointerdown',e=>{
    const r=this.cv.getBoundingClientRect();
    const sx=e.clientX-r.left,sy=e.clientY-r.top;
    const cam=this.cam();const wx=sx-this.W/2+cam[0],wy=sy-this.H/2+cam[1];
-   const gx=(wy/(TILE*.43)+wx/(TILE*.86))/2,gy=(wy/(TILE*.43)-wx/(TILE*.86))/2;
+   const t=this.tile||TILE;const gx=(wy/(t*.43)+wx/(t*.86))/2,gy=(wy/(t*.43)-wx/(t*.86))/2;
    this.tx=Math.max(.4,Math.min(TW-.4,gx));this.ty=Math.max(.4,Math.min(TH-.4,gy));});}
  goToPlace(p){this.tx=p.x+.5;this.ty=p.y+1.7;}
  cam(){return this.iso(this.px,this.py);}
@@ -92,7 +96,9 @@ class TownMap{
   const loop=t=>{const dt=Math.min(.05,(t-last)/1000);last=t;
    this.step(dt,t);this.draw(t);this.raf=requestAnimationFrame(loop);};
   this.raf=requestAnimationFrame(loop);}
- stop(){if(this.raf)cancelAnimationFrame(this.raf);}
+ stop(){if(this.raf)cancelAnimationFrame(this.raf);
+  if(this.onResize){window.removeEventListener('resize',this.onResize);
+   window.removeEventListener('orientationchange',this.onResize);}}
  step(dt,t){let vx=this.joy.x,vy=this.joy.y;
   if(vx||vy){this.tx=null;const m=Math.hypot(vx,vy)||1;
    this.px+=vx/m*3.2*dt;this.py+=vy/m*3.2*dt;this.walk+=dt*11;this.flip=vx<0;}

@@ -101,3 +101,68 @@ input[type=text]{width:100%;padding:12px;border-radius:12px;border:2px solid #c9
 .row{display:flex;gap:8px;flex-wrap:wrap}
 .center{text-align:center}
 .big{font-size:22px;font-weight:800}
+
+/* 難度等級選擇 */
+.levelbar{flex:0 0 auto;display:flex;gap:6px;overflow-x:auto;padding:8px 10px;background:rgba(22,35,60,.92);scrollbar-width:none}
+.levelbar::-webkit-scrollbar{display:none}
+.scroll .levelbar{background:transparent;padding:0 0 10px}
+.levelchip{flex:0 0 auto;display:flex;align-items:center;gap:6px;background:rgba(243,234,216,.92);border-radius:999px;padding:7px 12px;font-weight:800;font-size:14px;color:var(--ink)}
+.levelchip small{font-weight:600;color:#7a6a55;font-size:11px}
+.levelchip .dot{width:14px;height:14px;border-radius:50%;border:2px solid rgba(0,0,0,.25);flex:0 0 auto}
+.levelchip.sel{background:var(--gold);outline:2px solid #fff3d0}
+/* 依瀏覽器解析度調整長寬：手機直式為基準，平板／桌機自動放寬放大，橫式壓縮高度 */
+#app{width:100%}
+.qtext{font-size:clamp(19px,5.2vw,24px)}
+.players h1{font-size:clamp(24px,6vw,34px)}
+@media (min-width:700px){
+ #app{max-width:min(94vw,840px)}
+ .pgrid{grid-template-columns:repeat(3,1fr)}
+ .charpick{grid-template-columns:repeat(5,1fr)}
+ .opts{grid-template-columns:1fr 1fr}
+ .scroll{padding:18px}
+ .qcard{padding:20px}
+ .tabbar button{font-size:14px}
+ .monsterbox canvas{width:220px;height:195px}
+ .players{padding:26px 22px}
+}
+@media (min-width:1100px){
+ #app{max-width:min(96vw,1180px)}
+ .pgrid{grid-template-columns:repeat(4,1fr)}
+ .charpick{grid-template-columns:repeat(9,1fr)}
+ .scroll{padding:22px 28px}
+ .quiz{width:min(100%,980px);margin:0 auto}
+ .chap{display:inline-flex;width:calc(50% - 6px);vertical-align:top;margin-right:8px}
+ .chap:nth-of-type(even){margin-right:0}
+ .noteitem{display:inline-block;width:calc(50% - 6px);vertical-align:top;margin-right:8px}
+ .qtext{font-size:26px}
+ .opt{font-size:18px;padding:15px}
+ .levelchip{font-size:15px;padding:9px 16px}
+ #joy{width:120px;height:120px;bottom:100px}
+ #joyknob{left:40px;top:40px}
+}
+@media (max-height:520px) and (orientation:landscape){
+ .topbar{padding:5px 10px}
+ .iconbtn{width:34px;height:34px}
+ .levelbar{padding:4px 8px}
+ .levelchip{padding:4px 10px;font-size:13px}
+ .tabbar{padding:4px 6px}
+ .tabbar button svg{width:20px;height:20px}
+ .quiz{padding:8px;gap:6px;overflow-y:auto}
+ .qcard{padding:10px}
+ .qtext{font-size:18px}
+ .opt{padding:9px}
+ .monsterbox canvas{width:110px;height:98px}
+ .hearts{font-size:16px}
+ #joy{width:84px;height:84px;bottom:64px}
+ #joyknob{left:24px;top:24px;width:34px;height:34px}
+ .players h1{font-size:22px}
+ .pcard canvas{width:60px;height:68px}
+ .addcard{min-height:140px}
+}
+@media (max-width:380px){
+ .pgrid{gap:8px}
+ .levelchip{font-size:13px;padding:6px 10px}
+ .levelchip small{display:none}
+ .chap{padding:10px}
+ .qtext{font-size:19px}
+}

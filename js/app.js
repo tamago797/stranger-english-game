@@ -36,10 +36,25 @@ function paintChars(){document.querySelectorAll('canvas[data-char]').forEach(cv=
  const c=CHARACTERS.find(x=>x.id===cv.dataset.char);
  drawChar(cv.getContext('2d'),c,cv.width/2,cv.height-8,cv.width/64,0,false);});}
 function newPlayer(name,charId){return{id:Date.now()+''+Math.random().toString(36).slice(2,6),
- name,char:charId,unlocked:1,stars:{},wrong:[],last:Date.now(),monsters:{}};}
+ name,char:charId,level:'junior',progress:{},unlocked:1,stars:{},wrong:[],last:Date.now(),monsters:{}};}
+function curLevel(){return LEVELS.find(l=>l.id===(cur.level||'junior'))||LEVELS[0];}
+function myChapters(){return chaptersOf(cur.level||'junior');}
+function prog(){if(!cur.progress)cur.progress={};const id=cur.level||'junior';
+ if(!cur.progress[id])cur.progress[id]=id==='junior'
+  ?{unlocked:cur.unlocked||1,stars:cur.stars||{},wrong:cur.wrong||[],monsters:cur.monsters||{}}
+  :{unlocked:1,stars:{},wrong:[],monsters:{}};
+ return cur.progress[id];}
+function levelBar(tab){const lv=curLevel();
+ return `<div class="levelbar" role="tablist" aria-label="難度等級">${LEVELS.map(l=>
+  `<button class="levelchip ${l.id===lv.id?'sel':''}" data-level="${l.id}" title="${esc(l.desc)}">
+   <span class="dot" style="background:${l.color}"></span>${l.name}<small>${l.score}</small></button>`).join('')}</div>`;}
+function bindLevelBar(tab){tab=tab||(document.querySelector('.tabbar button.sel')||{}).dataset?.tab||'chapters';
+ document.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>{
+ Sound.click();if(cur.level===b.dataset.level)return;
+ cur.level=b.dataset.level;prog();save();showHome(tab);});}
 function showPlayers(){stopMap();
  app.innerHTML=`<div class="screen"><div class="players">
- <h1>你是哪一位玩家？</h1><div class="sub">霍金斯英文救援隊 · 共 ${CHAPTERS.length} 章 ${TOTAL_QUESTIONS} 題</div>
+ <h1>你是哪一位玩家？</h1><div class="sub">霍金斯英文救援隊 · ${LEVELS.length} 種難度 · 共 ${LEVELS.reduce((s,l)=>s+chaptersOf(l.id).length,0)} 章 ${LEVELS.reduce((s,l)=>s+levelTotal(l.id),0)} 題</div>
  <div class="pgrid">${DB.players.map(p=>{const c=CHARACTERS.find(x=>x.id===p.char);
   return `<div class="pcard">${charCanvas(c,84,96)}<div class="nm">${esc(p.name)}</div>
   <div class="dt">上次玩：${new Date(p.last).toLocaleDateString('zh-TW')}</div>
@@ -86,8 +101,8 @@ function showHome(tab){stopMap();
  if(tab==='monsters')return showMonsters();
  if(tab==='notes')return showNotes();}
 function showMap(){
- const done=Object.keys(cur.stars).length;
- app.innerHTML=`<div class="screen">${soundBar(cur.name+' 的霍金斯小鎮')}
+ const done=Object.keys(prog().stars).length;
+ app.innerHTML=`<div class="screen">${soundBar(cur.name+' 的霍金斯小鎮')}${levelBar('map')}
  <div id="mapwrap"><canvas id="map"></canvas>
  <div class="skybar">${SKIES.map(s=>`<button class="chip" data-sky="${s.id}">${s.label}</button>`).join('')}
  <button class="chip" id="skynow">台北時間</button></div>
@@ -96,7 +111,7 @@ function showMap(){
  <div style="position:absolute;left:8px;right:8px;bottom:8px;display:flex;gap:6px;overflow-x:auto;z-index:4">
  ${PLACES.map(p=>`<button class="chip" data-place="${p.id}" style="white-space:nowrap">${p.label}</button>`).join('')}</div>
  </div>${tabBar('map')}</div>`;
- bindSoundBar();bindTabs();
+ bindSoundBar();bindTabs();bindLevelBar('map');
  const enter=$('#enterbtn');
  map=new TownMap($('#map'),cur.char,near=>{
   if(near){enter.textContent='進入 '+near.label;enter.style.display='block';
@@ -139,85 +154,85 @@ function showNews(){stopMap();
  bindSoundBar(()=>showHome('map'));bindTabs();
  $('#gochap').onclick=()=>{Sound.click();showChapters();};}
 const BULBC=['#e35a4a','#e3b34c','#7db87d','#5a8ac9','#b98ac9','#e88ab0'];
-function bulbWall(){const done=Object.keys(cur.stars).length;
- const shown=Math.min(42,3+done*2);
+function bulbWall(){const done=Object.keys(prog().stars).length;
+ const total=myChapters().length;const shown=Math.min(total,3+done*2);
  return `<div class="bulbs" aria-label="字母牆燈泡">${Array.from({length:shown},(_,i)=>{
   const on=i<done;return `<span class="bulb ${on?'on':''}" style="${on?`background:${BULBC[i%6]};color:${BULBC[i%6]}`:''}"></span>`;}).join('')}</div>
- <p class="center" style="color:#f6e8c8">字母牆已點亮 ${done} / 42 章 · 燈泡會隨進度慢慢出現</p>`;}
+ <p class="center" style="color:#f6e8c8">字母牆已點亮 ${done} / ${total} 章 · ${curLevel().name} · 燈泡會隨進度慢慢出現</p>`;}
 function showChapters(){stopMap();
- const idx=CHAPTERS.map((c,i)=>i);
- const current=idx.find(i=>i<cur.unlocked&&!cur.stars[i]);
- const upcoming=idx.filter(i=>i!==current&&!cur.stars[i]);
- const doneList=idx.filter(i=>cur.stars[i]);
+ const idx=myChapters().map((c,i)=>i);
+ const current=idx.find(i=>i<prog().unlocked&&!prog().stars[i]);
+ const upcoming=idx.filter(i=>i!==current&&!prog().stars[i]);
+ const doneList=idx.filter(i=>prog().stars[i]);
  const order=[...(current!==undefined?[current]:[]),...upcoming,...doneList];
  let html='',lastRoute='';
- order.forEach(i=>{const c=CHAPTERS[i];
+ order.forEach(i=>{const c=myChapters()[i];
   if(c[0]!==lastRoute){html+=`<div class="route">${esc(c[0])}</div>`;lastRoute=c[0];}
-  const locked=i>=cur.unlocked,st=cur.stars[i]||0;
+  const locked=i>=prog().unlocked,st=prog().stars[i]||0;
   html+=`<button class="chap ${st?'done':''} ${locked?'locked':''}" data-ch="${i}" ${locked?'disabled':''}>
    <span class="no">${i+1}</span><span class="t"><b>${esc(c[1])}${i===current?' · 目前進度':''}</b>
-   <span>${esc(c[2])} · ${chapterQuestions(i).length} 題</span></span>
+   <span>${esc(c[2])} · ${levelQuestions(i,cur.level).length} 題</span></span>
    <span class="stars">${'★'.repeat(st)}${'☆'.repeat(3-st)}</span></button>`;});
  app.innerHTML=`<div class="screen">${soundBar('救援路線')}
- <div class="scroll">${bulbWall()}${html}
+ <div class="scroll">${levelBar('chapters')}${bulbWall()}${html}
  <div class="center" style="margin:14px"><button class="btn ghost" id="switchp">換玩家</button></div>
  </div>${tabBar('chapters')}</div>`;
- bindSoundBar();bindTabs();
+ bindSoundBar();bindTabs();bindLevelBar();
  document.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>{
   Sound.click();startQuiz({kind:'chapter',ch:+b.dataset.ch});});
  $('#switchp').onclick=()=>{Sound.click();showPlayers();};}
 function showWrong(){stopMap();
- app.innerHTML=`<div class="screen">${soundBar('錯題複習')}
- <div class="scroll"><div class="card center">
+ app.innerHTML=`<div class="screen">${soundBar('錯題複習 · '+curLevel().name)}
+ <div class="scroll">${levelBar('wrong')}<div class="card center">
  <p class="big">${cur.name} 的錯題本</p>
- <p>目前有 ${cur.wrong.length} 題待複習。一回合最多 10 題，答對就畢業。</p>
- ${cur.wrong.length?`<button class="btn" id="startwrong">開始複習</button>`
+ <p>目前有 ${prog().wrong.length} 題待複習。一回合最多 10 題，答對就畢業。</p>
+ ${prog().wrong.length?`<button class="btn" id="startwrong">開始複習</button>`
   :'<p>太好了，錯題本是空的。繼續往下一章前進。</p>'}
  </div></div>${tabBar('wrong')}</div>`;
- bindSoundBar();bindTabs();
+ bindSoundBar();bindTabs();bindLevelBar();
  const b=$('#startwrong');if(b)b.onclick=()=>{Sound.click();
-  startQuiz({kind:'wrong',items:cur.wrong.slice(0,10)});};}
+  startQuiz({kind:'wrong',items:prog().wrong.slice(0,10)});};}
 function showMonsters(){stopMap();
- app.innerHTML=`<div class="screen">${soundBar('打怪挑戰')}
- <div class="scroll"><p style="color:#f6e8c8">依影集每季的怪物，全部開放挑戰。答對題目就能攻擊，看準牠們的弱點。</p>
+ app.innerHTML=`<div class="screen">${soundBar('打怪挑戰 · '+curLevel().name)}
+ <div class="scroll">${levelBar('monsters')}<p style="color:#f6e8c8">依影集每季的怪物，全部開放挑戰。答對題目就能攻擊，看準牠們的弱點。</p>
  ${MONSTERS.map((m,i)=>`<div class="card" style="margin-bottom:10px;display:flex;gap:12px;align-items:center">
   <canvas width="150" height="140" data-mon="${i}" style="width:75px;height:70px"></canvas>
   <div style="flex:1"><b>${m.name}</b>（${m.season}）<br>
   <span style="color:#7a6a55">${m.en} · HP ${m.hp} · 弱點：${m.weak}</span>
-  ${cur.monsters[m.id]?'<br><span class="stars">已擊敗 ★</span>':''}</div>
+  ${prog().monsters[m.id]?'<br><span class="stars">已擊敗 ★</span>':''}</div>
   <button class="btn small" data-fight="${i}">挑戰</button></div>`).join('')}
  </div>${tabBar('monsters')}</div>`;
- bindSoundBar();bindTabs();
+ bindSoundBar();bindTabs();bindLevelBar();
  document.querySelectorAll('canvas[data-mon]').forEach(cv=>{
   drawMonster(cv.getContext('2d'),MONSTERS[+cv.dataset.mon],75,132,1.25,600);});
  document.querySelectorAll('[data-fight]').forEach(b=>b.onclick=()=>{
   Sound.click();startQuiz({kind:'monster',mon:+b.dataset.fight});});}
 function showNotes(){stopMap();
- app.innerHTML=`<div class="screen">${soundBar('文法筆記本')}
- <div class="scroll">${CHAPTERS.map((c,i)=>
+ app.innerHTML=`<div class="screen">${soundBar('文法筆記本 · '+curLevel().name)}
+ <div class="scroll">${levelBar('notes')}${myChapters().map((c,i)=>
   `<button class="noteitem" data-note="${i}">${esc(c[2])}</button>`).join('')}
  </div>${tabBar('notes')}</div>`;
- bindSoundBar();bindTabs();
+ bindSoundBar();bindTabs();bindLevelBar();
  document.querySelectorAll('[data-note]').forEach(b=>b.onclick=()=>{
   Sound.click();showNote(+b.dataset.note);});}
-function showNote(i){const c=CHAPTERS[i];
+function showNote(i){const c=myChapters()[i];
  app.innerHTML=`<div class="screen">${soundBar(c[2],true)}
  <div class="scroll"><div class="card note"><h2>${esc(c[2])}</h2>
  <p style="color:#7a6a55">${esc(c[0])} · 第 ${i+1} 章「${esc(c[1])}」</p>
  <pre>${esc(c[4])}</pre>
- <p><b>例句：</b>${words(chapterQuestions(i)[0].say)}</p>
- ${i<cur.unlocked?`<button class="btn" id="playch">玩這一章</button>`:''}
+ <p><b>例句：</b>${words(levelQuestions(i,cur.level)[0].say)}</p>
+ ${i<prog().unlocked?`<button class="btn" id="playch">玩這一章</button>`:''}
  </div></div>${tabBar('notes')}</div>`;
  bindSoundBar(showNotes);bindTabs();
  const b=$('#playch');if(b)b.onclick=()=>{Sound.click();
   startQuiz({kind:'chapter',ch:i});};}
 function startQuiz(cfg){
- if(cfg.kind==='chapter'){const items=chapterQuestions(cfg.ch);
+ if(cfg.kind==='chapter'){const items=levelQuestions(cfg.ch,cur.level);
   quiz={...cfg,items,i:0,correct:0,wrongCount:0,tries:0,hint:0,
-   title:`第 ${cfg.ch+1} 章 ${CHAPTERS[cfg.ch][1]}`,start:Date.now()};}
+   title:`第 ${cfg.ch+1} 章 ${myChapters()[cfg.ch][1]}`,start:Date.now()};}
  else if(cfg.kind==='wrong'){quiz={...cfg,i:0,correct:0,tries:0,hint:0,title:'錯題複習'};}
  else if(cfg.kind==='monster'){const m=MONSTERS[cfg.mon];
-  const pool=[];CHAPTERS.forEach((c,i)=>{if(i<33)pool.push(...chapterQuestions(i));});
+  const pool=[];myChapters().forEach((c,i)=>{pool.push(...levelQuestions(i,cur.level));});
   quiz={...cfg,items:shuffled(pool,mulberry(Date.now()%99999)),i:0,tries:0,hint:0,
    hp:m.hp,maxhp:m.hp,hearts:5,title:'打怪挑戰：'+m.name};}
  renderQ();}
@@ -252,7 +267,7 @@ function renderQ(){stopMap();const q=curQ();quiz.tries=0;quiz.hint=0;quiz.locked
   <div class="scoops" id="scoops"><div class="cone"></div>
   ${Array.from({length:quiz.correct},(_,i)=>`<div class="scoop" style="background:${['#e8a0b4','#a8c9a0','#f0d98a','#9ab0d8'][i%4]}"></div>`).join('')}
   </div><div>答對疊一球冰淇淋</div></div>`;
- const isFinal=quiz.kind==='chapter'&&quiz.ch===41;
+ const isFinal=quiz.kind==='chapter'&&quiz.ch===myChapters().length-1;
  app.innerHTML=`<div class="screen">${soundBar(quiz.title,true)}
  <div class="quiz">${head}
  <div class="qcard"><div class="qmeta"><span>${typeLabel(q)} · 第 ${prog+1} / ${total} 題</span>
@@ -378,8 +393,8 @@ function judge(ok,q,btn,retry){if(quiz.locked)return;const fb=$('#feedback');
  fb.textContent='再想想看（已答錯 '+quiz.tries+' 次，滿 3 次會公布答案）。需要時點「提示」。';
  if(retry)setTimeout(retry,700);}
 function addWrong(q){
- if(!cur.wrong.some(w=>w.en===q.en&&w.ans===q.ans))
-  cur.wrong.push({en:q.en,zh:q.zh,ans:q.ans,opts:q.opts,say:q.say,
+ if(!prog().wrong.some(w=>w.en===q.en&&w.ans===q.ans))
+  prog().wrong.push({en:q.en,zh:q.zh,ans:q.ans,opts:q.opts,say:q.say,
    hint1:q.hint1,explain:q.explain,type:'choice',audio:q.audio,passage:q.passage,scene:q.scene});
  save();}
 function nextQ(){clearInterval(quiz.arcTimer);
@@ -391,23 +406,23 @@ function finishQuiz(failed){clearInterval(quiz.timerInt);clearInterval(quiz.arcT
  let title='完成！',body='';
  if(quiz.kind==='chapter'){const n=quiz.items.length;
   const stars=quiz.correct>=n?3:quiz.correct>=n-1?2:1;
-  cur.stars[quiz.ch]=Math.max(cur.stars[quiz.ch]||0,stars);
-  cur.unlocked=Math.max(cur.unlocked,Math.min(42,quiz.ch+2));
+  prog().stars[quiz.ch]=Math.max(prog().stars[quiz.ch]||0,stars);
+  prog().unlocked=Math.max(prog().unlocked,Math.min(myChapters().length,quiz.ch+2));
   title='破關！字母牆亮起一顆燈泡';
   body=`<div class="stars" style="font-size:34px">${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</div>
    <p>答對 ${quiz.correct} / ${n} 題。</p>
-   <p><b>本章文法：</b>${esc(CHAPTERS[quiz.ch][2])}<br>${esc(CHAPTERS[quiz.ch][4])}</p>
-   ${quiz.ch===41?'<p class="big">42 章全部完成——你已經補齊多益七大題型，可以去報名多益了！</p>':''}`;
+   <p><b>本章文法：</b>${esc(myChapters()[quiz.ch][2])}<br>${esc(myChapters()[quiz.ch][4])}</p>
+   ${quiz.ch===myChapters().length-1?`<p class="big">${curLevel().name}全部完成！${cur.level==='junior'?'你已經補齊多益七大題型，可以去報名多益了！':'可以挑戰下一個難度等級了。'}</p>`:''}`;
   Sound.fanfare();}
  else if(quiz.kind==='wrong'){
   const passed=quiz.passed||[];
-  cur.wrong=cur.wrong.filter(w=>!passed.some(it=>it.en===w.en&&it.ans===w.ans));
+  prog().wrong=prog().wrong.filter(w=>!passed.some(it=>it.en===w.en&&it.ans===w.ans));
   title='錯題複習完成';
   body=`<p>答對 ${quiz.correct} / ${quiz.items.length} 題，答對的題目已經從錯題本畢業。</p>`;
   Sound.fanfare();}
  else if(quiz.kind==='monster'){const m=MONSTERS[quiz.mon];
   if(failed){title='被打退了……';body=`<p>${m.name}還站在那裡。看一下牠的弱點「${m.weak}」，複習後再來挑戰。</p>`;}
-  else{cur.monsters[m.id]=true;title='擊敗'+m.name+'！';
+  else{prog().monsters[m.id]=true;title='擊敗'+m.name+'！';
    body=`<p>霍金斯又安全了一點。${words(m.en+' is defeated.')}</p>`;Sound.fanfare();}}
  save();
  app.innerHTML=`<div class="screen">${soundBar(quiz.title)}
@@ -417,7 +432,7 @@ function finishQuiz(failed){clearInterval(quiz.timerInt);clearInterval(quiz.arcT
  <button class="btn" id="backhome">回救援路線</button>
  <button class="btn ghost" id="backmap">回小鎮地圖</button></div>
  </div></div>${tabBar('chapters')}</div>`;
- bindSoundBar();bindTabs();
+ bindSoundBar();bindTabs();bindLevelBar();
  $('#backhome').onclick=()=>{Sound.click();showChapters();};
  $('#backmap').onclick=()=>{Sound.click();showHome('map');};}
 showPlayers();
